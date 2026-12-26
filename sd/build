@@ -7,9 +7,10 @@ cd "$(dirname "$0")/.."; W=.scratch/build; mkdir -p $W
 grep -qxE '([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}' $W/mac 2>/dev/null || { echo "set VENZ_MAC first" >&2; exit 1; }
 SSH_KEY=${SSH_KEY:-$HOME/.ssh/id_ed25519.pub}; [ -s "$SSH_KEY" ] || { echo "set SSH_KEY to your public key" >&2; exit 1; }
 docker image inspect venz-alarm >/dev/null 2>&1 || gzip -dc .scratch/alarm/ArchLinuxARM-aarch64-latest.tar.gz | docker import --platform linux/arm64 - venz-alarm
+[ -s .scratch/wifi/out/8189es.ko ] || echo "no Wi-Fi driver yet: run wifi/build first if you want Wi-Fi"; mkdir -p .scratch/wifi/out
 docker rm -f venz-build >/dev/null 2>&1 || true
 docker run --name venz-build --platform linux/arm64 --cpus 24 -v "$PWD/sd/overlay:/overlay:ro" -v "$PWD/sd/in-target.sh:/in-target.sh:ro" \
-  -v "$PWD/$W/mac:/mac:ro" -v "$SSH_KEY:/key.pub:ro" venz-alarm /bin/bash /in-target.sh
+  -v "$PWD/$W/mac:/mac:ro" -v "$SSH_KEY:/key.pub:ro" -v "$PWD/.scratch/wifi/out:/wifi:ro" venz-alarm /bin/bash /in-target.sh
 docker export venz-build -o $W/root.tar
 docker run --rm --cpus 24 -v "$PWD/$W:/w" -v "$PWD/sd:/sd:ro" -e OWNER="$(id -u):$(id -g)" debian:trixie bash -euc '
   apt-get -qq update >/dev/null; apt-get -qq install -y u-boot-tools dosfstools mtools e2fsprogs fdisk >/dev/null 2>&1

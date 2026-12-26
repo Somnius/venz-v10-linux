@@ -1,0 +1,13 @@
+[Unit]
+Description=Wi-Fi from /boot/wifi.txt
+Wants=network.target
+After=boot.mount
+RequiresMountsFor=/boot
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/venz-wifi
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,10 @@
+# When the box is off or hung its Ethernet can keep sending pause frames and stall the whole LAN: don't use them.
+[Match]
+Driver=st_gmac
+
+[Link]
+NamePolicy=keep kernel database onboard slot path
+MACAddressPolicy=none
+AutoNegotiationFlowControl=no
+RxFlowControl=no
+TxFlowControl=no

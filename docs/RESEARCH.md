@@ -49,12 +49,19 @@ Raw captures and photos are in `.scratch/` (git-ignored: they hold MACs and a se
 - [V] eMMC does not show up in Linux, as intended.
 - [V] U-Boot overwrites the MAC in our device tree with its default `ethaddr`, so the box gets a different DHCP address than under Android.
 - [V] Errors logged: lima finds no `mali` regulator; the Bluetooth chip the p212 tree describes does not answer.
-- Not tested: HDMI, GPU, IR remote, USB, audio, Wi-Fi, `reboot update` from Android, a reboot from Arch.
+- Not tested at that point: HDMI, GPU, IR remote, USB, audio, Wi-Fi, `reboot update` from Android, a reboot from Arch.
 
 ## Found later (2026-12-26)
 - [V] A Venz V10 device tree exists (unifreq/linux-6.18.y). Its front light (GPIODV_24) and audio amplifier (GPIOH_5) pins match this box's Android device tree. It says 2 GiB of RAM; this box has 1 GiB.
 - [V] An rtw88 series for the RTL8189E family is under review (v6, 2026-12-21). It leaves out this chip's ID, 024c:8179, pending hardware tests.
 - [V] The out-of-tree 8189es driver compiles for 7.4.0-4-aarch64-ARCH. Not loaded on the box yet.
+
+## On the internal storage (2026-12-26)
+- [V] `fw_setenv` changed only `bootcmd`; U-Boot accepts it and starts our script without the reset key. U-Boot saves `outputmode` by itself (HDMI or AV).
+- [V] `fatload mmc 1` reads a FAT partition on the eMMC. Arch boots from it, with the kept areas unchanged. Tested with the card in the slot, not without it yet.
+- [V] 8189es works on the box: WPA2, 2442 MHz, 72 Mbit/s link. The chip gives no address of its own; the driver makes one up at each load and ignores locally administered ones given in `rtw_initmac`.
+- [V] systemd sees the Ethernet driver as `st_gmac`. Flow control is off with our `.link` file.
+- [I] The LAN stalls came from the powered-off box sending pause frames: they fit the counters and the timing, but weren't captured from the box itself.
 
 ## Sources
 - https://github.com/omamobile/omamobile (README, CONTRIBUTING, docs/DEVICES.md)

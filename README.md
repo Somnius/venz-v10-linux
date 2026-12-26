@@ -4,7 +4,7 @@ Arch Linux ARM on an old Venz V10 / V10L Android TV box, started by the box's ow
 
 The plan for mine: a small, quiet box at home for digital signage, a print server and a few bots.
 
-**Status: work in progress.** It boots from microSD on my V10L. Installing to the internal storage is written and reviewed, but not run yet.
+**Status: work in progress.** My V10L runs Arch from its internal storage, starts by itself and is on Wi-Fi.
 
 ## The box
 
@@ -26,9 +26,10 @@ There are V10 boxes with other hardware inside. Check yours before you use anyth
 |---|---|
 | Boot from microSD | works |
 | Ethernet, SSH | works |
-| Boot from internal storage | scripts ready, not run yet |
-| Wi-Fi | driver builds for kernel 7.4, not tested on the box |
-| HDMI, graphics, HDMI-CEC | drivers load, not tested with a TV |
+| Boot from internal storage, no button needed | works, so far with the card still in the slot |
+| Wi-Fi | works on 2.4 GHz with the out-of-tree driver |
+| HDMI | text console works at 1080p |
+| Graphics, HDMI-CEC | drivers load, not tested yet |
 | Sound (HDMI, AV, optical) | sound card shows up; optical is in the new device tree; nothing tested |
 | USB | the hub shows up, no device tested yet |
 | IR remote | receiver shows up, buttons not mapped yet |
@@ -60,13 +61,19 @@ Android isn't touched: take the card out and it starts as before.
 
 ## Install to the internal storage
 
-**This erases Android, and I haven't run it yet.** Read [emmc/PLAN.md](emmc/PLAN.md) first. The scripts only accept my box: they check the storage size and the checksums of the bootloader and its settings, and stop if anything differs. Back up every partition before you change that.
+**This erases Android.** It worked on my box. Read [emmc/PLAN.md](emmc/PLAN.md) first. The scripts only accept my box: they check the storage size and the checksums of the bootloader and its settings, and stop if anything differs. Back up every partition before you change that.
 
 The short version: keep the bootloader, its partition table and its settings byte for byte, put an MBR in the empty first sector, use the space Android had, and teach the bootloader to look for our boot script. The reset button plus the card stays as the way back.
 
 ## Wi-Fi
 
-`wifi/build` builds [jwrdegoede/rtl8189ES_linux](https://github.com/jwrdegoede/rtl8189ES_linux) for the box's kernel, with one fix that isn't merged yet ([#150](https://github.com/jwrdegoede/rtl8189ES_linux/pull/150), a crash when moving between access points).
+`wifi/build` builds [jwrdegoede/rtl8189ES_linux](https://github.com/jwrdegoede/rtl8189ES_linux) for the box's kernel, with one fix that isn't merged yet ([#150](https://github.com/jwrdegoede/rtl8189ES_linux/pull/150), a crash when moving between access points). Run it before `sd/build` and the image includes the driver.
+
+Put your network in `wifi.txt` on the card's first partition (`/boot/wifi.txt` on the box) and it connects at every start. The driver only fits the kernel it was built for, so kernel updates are held back in `pacman.conf`.
+
+## If your network dies when the box is off
+
+Twice my whole network stalled while the box was off but still plugged in with its network cable. My PC had counted 155 Ethernet "pause" frames and only 2 "resume" ones. So the image turns Ethernet flow control off and shuts the port down at power-off. I haven't retested it on the router with the box switched off yet.
 
 ## Files
 

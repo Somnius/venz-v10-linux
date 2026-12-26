@@ -1,0 +1,12 @@
+[Unit]
+Description=Switch Ethernet off at shutdown
+Before=systemd-networkd.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/true
+ExecStop=/bin/sh -c 'for i in /sys/class/net/en* /sys/class/net/eth*; do [ -e "$i" ] && ip link set "${i##*/}" down; done; true'
+
+[Install]
+WantedBy=multi-user.target

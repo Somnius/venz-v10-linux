@@ -1,5 +1,5 @@
 # Sourced by install and set-boot. Finds the eMMC and refuses anything that isn't this box's.
-MIB=1048576; SIZE=7818182656; EMMC_ID=56454e5b; CARD_ID=56454e5a; ENV_OFF=$((628*MIB)); ENVMD5=f6583cf7016880debb089be470576730; P2=1356; BLMD5=245028f3d3fba532c7fb3cd777af2399
+MIB=1048576; SIZE=7818182656; EMMC_ID=56454e5b; CARD_ID=56454e5a; ENV_OFF=$((628*MIB)); ENVMD5=1099623b1b2644ef56591305a1ebe194; P2=1356; BLMD5=245028f3d3fba532c7fb3cd777af2399
 die(){ echo "STOP: $*" >&2; exit 1; }
 find_emmc(){
   local b n; D=

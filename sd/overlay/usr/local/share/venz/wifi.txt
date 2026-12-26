@@ -1,0 +1,5 @@
+# Wi-Fi for the Venz box. Fill in both lines, save, then restart the box or run: systemctl restart venz-wifi
+# Write them exactly as they are, no quotes needed. The box only has 2.4 GHz Wi-Fi.
+SSID=
+PASSWORD=
+COUNTRY=GR
