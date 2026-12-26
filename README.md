@@ -26,7 +26,7 @@ There are V10 boxes with other hardware inside. Check yours before you use anyth
 |---|---|
 | Boot from microSD | works |
 | Ethernet, SSH | works |
-| Boot from internal storage, no button needed | works, so far with the card still in the slot |
+| Boot from internal storage, no button needed | works, also without a card |
 | Wi-Fi | works on 2.4 GHz with the out-of-tree driver |
 | HDMI | text console works at 1080p |
 | Graphics, HDMI-CEC | drivers load, not tested yet |

@@ -58,7 +58,7 @@ Raw captures and photos are in `.scratch/` (git-ignored: they hold MACs and a se
 
 ## On the internal storage (2026-12-26)
 - [V] `fw_setenv` changed only `bootcmd`; U-Boot accepts it and starts our script without the reset key. U-Boot saves `outputmode` by itself (HDMI or AV).
-- [V] `fatload mmc 1` reads a FAT partition on the eMMC. Arch boots from it, with the kept areas unchanged. Tested with the card in the slot, not without it yet.
+- [V] `fatload mmc 1` reads a FAT partition on the eMMC. Arch boots from it, with the kept areas unchanged. Tested with and without the card.
 - [V] 8189es works on the box: WPA2, 2442 MHz, 72 Mbit/s link. The chip gives no address of its own; the driver makes one up at each load and ignores locally administered ones given in `rtw_initmac`.
 - [V] systemd sees the Ethernet driver as `st_gmac`. Flow control is off with our `.link` file.
 - [I] The LAN stalls came from the powered-off box sending pause frames: they fit the counters and the timing, but weren't captured from the box itself.
