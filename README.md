@@ -2,6 +2,8 @@
 
 Arch Linux ARM on an old Venz V10 / V10L Android TV box, started by the box's own bootloader. No soldering, no serial cable, and it runs fine without a TV.
 
+![fastfetch on the box: Arch Linux ARM, kernel 7.4, 141 of 777 MiB of memory in use](docs/fastfetch.png)
+
 The plan for mine: a small, quiet box at home for digital signage, a print server and a few bots.
 
 **Status: work in progress.** My V10L runs Arch from its internal storage, starts by itself and is on Wi-Fi.
