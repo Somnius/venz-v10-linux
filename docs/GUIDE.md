@@ -16,7 +16,8 @@ Everything here was done on one box. Other V10 boxes can have different hardware
 - [10. The device tree](#10-the-device-tree)
 - [11. The network that died when the box was off](#11-the-network-that-died-when-the-box-was-off)
 - [12. If it doesn't start](#12-if-it-doesnt-start)
-- [13. What's tested and what isn't](#13-whats-tested-and-what-isnt)
+- [13. Print server](#13-print-server)
+- [14. What's tested and what isn't](#14-whats-tested-and-what-isnt)
 
 ## 1. What you need
 
@@ -263,7 +264,30 @@ Flow control does show as off, but I haven't repeated the test with the box swit
 
 If the kernel starts and then crashes, the box restarts every 10 seconds. If it can't find its root partition, it waits forever. In both cases, use the card.
 
-## 13. What's tested and what isn't
+## 13. Print server
+
+`cups/setup` installs CUPS with a login and encryption. Copy the folder to the box and run it:
+
+```bash
+scp -r cups root@<address>:/root/         # on the PC
+/root/cups/setup                          # on the box
+venz-print-user yourname --admin          # asks for a password; leave out --admin for people who only print
+```
+
+Then open `https://<address>:631`. The browser warns about the certificate, because the box signs its own.
+
+| | Without a login | Printing login | Admin login |
+|---|---|---|---|
+| See the printers | yes | yes | yes |
+| Print | no | yes | yes |
+| Add printers, change settings | no | no | yes |
+
+- Everything goes through TLS 1.2 or newer. Plain `http` gets turned away.
+- Only the local network can connect.
+- The logins are for printing only and can't be used for SSH or the console. `root` and `alarm` can't log in to CUPS, so their default passwords don't open it. That rule is in `/etc/pam.d/cups`.
+- `ipp-usb` is there for newer USB printers that work without a driver. Many older ones need the maker's driver, which often only exists for x86 PCs.
+
+## 14. What's tested and what isn't
 
 Tested on the box:
 
@@ -272,12 +296,14 @@ Tested on the box:
 - Ethernet, SSH, Wi-Fi with WPA2
 - HDMI text console at 1080p
 - the SD card network switch, with two simulated cards: a wrong password and a working network
+- CUPS: right, wrong and default logins over the network, with a dummy printer
 - the V10L device tree: it boots, and the lights, button and second sound output show up
 
 Not tested yet:
 
 - the network switch with a real card in the slot
 - sound on any output, video playback, 3D graphics, HDMI-CEC
+- a real printer
 - USB devices, the IR remote, the button as a key, the lights by eye
 - the network with the box switched off and cabled
 - a fresh card image with the latest changes: the parts were tested on the installed system

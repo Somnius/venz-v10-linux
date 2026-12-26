@@ -1,0 +1,5 @@
+# Only people in the group "printers" can log in to CUPS. Keeps root and alarm out.
+auth     required  pam_succeed_if.so quiet uid >= 1000 user ingroup printers
+auth     required  pam_unix.so
+account  required  pam_succeed_if.so quiet uid >= 1000 user ingroup printers
+account  required  pam_unix.so

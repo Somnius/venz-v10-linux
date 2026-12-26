@@ -1,0 +1,14 @@
+#!/bin/bash
+# Runs on the box as root: installs and configures the print server.
+set -euo pipefail
+cd "$(dirname "$0")"
+pacman -S --noconfirm --needed cups cups-filters ghostscript avahi ipp-usb
+for g in printers lpadmin; do getent group $g >/dev/null || groupadd -r $g; done
+gpasswd -a root lpadmin >/dev/null
+for f in cupsd.conf cups-files.conf; do [ ! -e /etc/cups/$f ] || [ -e /etc/cups/$f.stock ] || cp -p /etc/cups/$f /etc/cups/$f.stock; done
+systemctl stop cups.service cups.socket cups.path 2>/dev/null || true
+install -m640 -o root -g cups cupsd.conf cups-files.conf /etc/cups/
+install -m644 pam /etc/pam.d/cups; install -m755 venz-print-user /usr/local/sbin/
+cupsd -t
+systemctl enable --now avahi-daemon.service cups.service
+echo "done: now add a login with  venz-print-user yourname --admin"

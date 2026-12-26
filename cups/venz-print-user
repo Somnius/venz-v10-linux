@@ -1,0 +1,9 @@
+#!/bin/bash
+# venz-print-user NAME [--admin]: adds a login for the print server and asks for its password.
+# It can't be used for SSH or the console. Run it again to change the password.
+set -euo pipefail
+n=${1:-}; [[ $n =~ ^[a-z][a-z0-9_-]{0,30}$ ]] && [ "$n" != root ] && [ "$n" != alarm ] || { echo "usage: venz-print-user name [--admin]" >&2; exit 1; }
+if ! id "$n" >/dev/null 2>&1; then useradd -M -N -g printers -s /usr/bin/nologin "$n"
+elif ! id -nG "$n" | tr ' ' '\n' | grep -qx printers; then echo "$n is a system user, pick another name" >&2; exit 1; fi
+[ "${2:-}" != --admin ] || gpasswd -a "$n" lpadmin >/dev/null
+passwd "$n"

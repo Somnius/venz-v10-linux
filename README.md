@@ -39,6 +39,7 @@ There are V10 boxes with other hardware inside. Check yours before you use anyth
 | IR remote | receiver shows up, buttons not mapped yet |
 | Front lights, reset button as a normal key | show up, not tried by hand yet |
 | Bluetooth | none found |
+| Print server (CUPS) | runs with logins and encryption, no real printer tried yet |
 | New Wi-Fi from an SD card | works with simulated cards, not tried with a real one yet |
 
 With 776 MB usable it idles at about 100 MB. Hyprland won't run on the GPU, because it needs OpenGL ES 3.0.
@@ -89,6 +90,7 @@ Twice my whole network stalled while the box was off but still plugged in with i
 - `sd/`: builds the microSD image
 - `emmc/`: installs to the internal storage
 - `wifi/`: builds the Wi-Fi driver
+- `cups/`: print server with logins and encryption
 - `dt/`: device tree for the V10L (`dt/build` compiles it)
 - `docs/GUIDE.md`: the whole process, step by step
 - `docs/RESEARCH.md`: what I found out about the box, and how sure I am of it
