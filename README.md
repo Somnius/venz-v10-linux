@@ -29,10 +29,10 @@ There are V10 boxes with other hardware inside. Check yours before you use anyth
 | Boot from internal storage | scripts ready, not run yet |
 | Wi-Fi | driver builds for kernel 7.4, not tested on the box |
 | HDMI, graphics, HDMI-CEC | drivers load, not tested with a TV |
-| Sound (HDMI, AV, optical) | sound card shows up, optical isn't set up yet, nothing tested |
+| Sound (HDMI, AV, optical) | sound card shows up; optical is in the new device tree; nothing tested |
 | USB | the hub shows up, no device tested yet |
 | IR remote | receiver shows up, buttons not mapped yet |
-| Front lights, reset button as a normal key | not set up yet |
+| Front lights, reset button as a normal key | in the new device tree, not tested on the box yet |
 | Bluetooth | none found |
 
 With 776 MB usable it idles at about 100 MB. Hyprland won't run on the GPU, because it needs OpenGL ES 3.0.
@@ -73,6 +73,7 @@ The short version: keep the bootloader, its partition table and its settings byt
 - `sd/`: builds the microSD image
 - `emmc/`: installs to the internal storage
 - `wifi/`: builds the Wi-Fi driver
+- `dt/`: device tree for the V10L (`dt/build` compiles it; it isn't used by the image yet)
 - `docs/RESEARCH.md`: what I found out about the box, and how sure I am of it
 
 ## Related work
@@ -106,4 +107,4 @@ The short version: keep the bootloader, its partition table and its settings byt
 
 ## License
 
-MIT for what's in this repo, except `wifi/*.patch`, which follows the driver's own license (GPL-2.0). "Venz" belongs to its owner; this is a hobby project with no connection to them.
+MIT for what's in this repo, except `wifi/*.patch`, which follows the driver's own license (GPL-2.0), and the device tree in `dt/`, which is GPL-2.0+ or MIT like the kernel files it's based on. "Venz" belongs to its owner; this is a hobby project with no connection to them.

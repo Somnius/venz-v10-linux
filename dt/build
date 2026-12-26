@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Compiles the box's device tree against the mainline kernel sources. Result: .scratch/dt/venz-v10l.dtb
+set -euo pipefail
+cd "$(dirname "$0")/.."; K=.scratch/kdt/linux; O=.scratch/dt; mkdir -p $O .scratch/kdt
+if [ ! -d $K ]; then
+  git clone -q --depth 1 --sparse -b v7.4 https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git $K
+  git -C $K sparse-checkout set arch/arm64/boot/dts/amlogic arch/arm64/boot/dts/arm include/dt-bindings include/uapi/linux
+fi
+cpp -nostdinc -undef -D__DTS__ -x assembler-with-cpp -I $K/include -I $K/arch/arm64/boot/dts/amlogic -I $K/arch/arm64/boot/dts \
+  dt/meson-gxl-s905l-venz-v10l.dts -o $O/venz-v10l.pp
+docker run --rm -v "$PWD/$O:/w" -e OWNER="$(id -u):$(id -g)" debian:trixie bash -euc '
+  apt-get -qq update >/dev/null; apt-get -qq install -y device-tree-compiler >/dev/null 2>&1
+  dtc -@ -I dts -O dtb -Wno-unit_address_vs_reg -o /w/venz-v10l.dtb /w/venz-v10l.pp
+  dtc -q -I dtb -O dts -o /w/venz-v10l.out.dts /w/venz-v10l.dtb; chown $OWNER /w/*'
+ls -l $O/venz-v10l.dtb
