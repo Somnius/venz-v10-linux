@@ -1,0 +1,5 @@
+# Started by the stock U-Boot's bootcmd. @DEV@: 0 = microSD, 1 = eMMC. No saveenv here.
+if printenv mac; then setenv ethaddr ${mac}; fi
+setenv bootargs "root=PARTUUID=@ROOT@ rootfstype=ext4 rootwait rw console=ttyAML0,115200n8 console=tty0 panic=10 venz.via=bootcmd"
+if fatload mmc @DEV@ 0x14000000 KERNEL; then if fatload mmc @DEV@ 0x1000000 venz.dtb; then bootm 0x14000000 - 0x1000000; fi; fi
+if fatload mmc @DEV@ 0x14000000 KERNEL.old; then if fatload mmc @DEV@ 0x1000000 venz.dtb.old; then bootm 0x14000000 - 0x1000000; fi; fi

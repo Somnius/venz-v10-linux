@@ -1,0 +1,10 @@
+[Unit]
+Description=Grow the root filesystem to the whole card
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/venz-grow-root
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,8 @@
+#!/bin/bash
+# First boot: grow the root partition and filesystem to the whole card.
+set -euo pipefail
+part=$(findmnt -no SOURCE /); disk=/dev/$(lsblk -no PKNAME "$part")
+echo ', +' | sfdisk --no-reread --force -N 2 "$disk"
+partx -u "$disk"
+resize2fs "$part"
+systemctl disable venz-grow-root.service

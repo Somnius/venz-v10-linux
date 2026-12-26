@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Builds the RTL8189ES module for the box's kernel in an arm64 container. Result: .scratch/wifi/out/8189es.ko
+# usage: wifi/build [kernel package version, e.g. 7.4-4]
+set -euo pipefail
+cd "$(dirname "$0")/.."; V=${1:-7.4-4}; SRC=d4303dc9e9c7a61bf96dd3183645f365aedc8f0c
+W=$PWD/.scratch/wifi; mkdir -p "$W/out"; cd "$W"
+[ -d src ] || git clone -q https://github.com/jwrdegoede/rtl8189ES_linux src
+H=linux-aarch64-headers-$V-aarch64.pkg.tar.xz
+for f in "$H" "$H.sig"; do [ -s "$f" ] || curl -sSfL -O "http://mirror.archlinuxarm.org/aarch64/core/$f"; done
+GNUPGHOME=$W/../alarm/gpg gpg --verify "$H.sig" "$H"
+rm -rf tree; mkdir tree; git -C src archive $SRC | tar -x -C tree
+for p in ../../wifi/*.patch; do patch -d tree -p1 < "$p"; done
+nice -n 10 docker run --rm --platform linux/arm64 --cpus 20 -v "$W:/w" -e H="$H" -e OWNER="$(id -u):$(id -g)" venz-alarm bash -euc '
+  pacman-key --init >/dev/null 2>&1; pacman-key --populate archlinuxarm >/dev/null 2>&1
+  pacman -Syu --noconfirm --disable-sandbox --ignore linux-aarch64 --needed gcc make >/tmp/p.log 2>&1 || { tail -20 /tmp/p.log; exit 1; }
+  pacman -U --noconfirm --disable-sandbox "/w/$H" >/dev/null 2>&1
+  k=$(pacman -Ql linux-aarch64-headers | grep -oE "/usr/lib/modules/[^/]+" | head -1); cp -r /w/tree /tmp/b; cd /tmp/b
+  make -j16 ARCH=arm64 KSRC=$k/build KVER=${k##*/} CONFIG_RTW_DEBUG=n >/tmp/m.log 2>&1 || { grep -E "error|Error" /tmp/m.log | head -20; exit 1; }
+  strip -g 8189es.ko; modinfo ./8189es.ko | grep -E "^(vermagic|alias|depends)"; install -o ${OWNER%:*} -g ${OWNER#*:} -m644 8189es.ko /w/out/'
+sha256sum out/8189es.ko

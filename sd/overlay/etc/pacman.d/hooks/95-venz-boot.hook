@@ -1,0 +1,13 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = boot/Image
+Target = boot/dtbs/amlogic/meson-gxl-s905x-p212.dtb
+
+[Action]
+Description = Preparing the kernel for the Venz box...
+When = PostTransaction
+Exec = /usr/local/sbin/venz-boot-update
+Depends = uboot-tools
+Depends = dtc

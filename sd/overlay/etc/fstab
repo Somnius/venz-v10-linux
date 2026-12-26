@@ -1,0 +1,1 @@
+PARTUUID=56454e5a-01 /boot vfat rw,noatime,umask=0077,nofail 0 2

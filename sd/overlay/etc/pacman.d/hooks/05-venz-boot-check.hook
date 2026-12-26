@@ -1,0 +1,11 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = linux-aarch64
+
+[Action]
+Description = Checking that /boot is mounted...
+When = PreTransaction
+Exec = /usr/local/sbin/venz-boot-update --check
+AbortOnFail

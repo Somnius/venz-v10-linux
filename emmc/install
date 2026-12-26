@@ -1,0 +1,56 @@
+#!/bin/bash
+# Run with nohup, so a dropped SSH session does not stop it halfway.
+# Runs on the box as root, booted from microSD. ERASES Android on the eMMC; keeps the bootloader, vendor table and env.
+set -euo pipefail
+cd "$(dirname "$0")"; . ./common.sh
+for c in sfdisk partx mkfs.vfat fsck.vfat mkfs.ext4 e2fsck mkimage fw_printenv blkid udevadm tar fdtget; do command -v $c >/dev/null || die "missing $c"; done
+for f in /boot/KERNEL /boot/venz.dtb /boot/Image venz_boot.in; do [ -s $f ] || die "missing $f"; done
+[ "$(findmnt -no SOURCE /boot)" != "" ] || die "/boot is not mounted"
+root=$(findmnt -no SOURCE /); [ "$root" != /dev/root ] || root=$(findmnt -no MAJ:MIN / | xargs -I{} readlink -f /dev/block/{})
+[ "$(blkid -s PARTUUID -o value "$root")" = $CARD_ID-02 ] || die "not running from the card"
+[ "$(df --output=used -B1M / | tail -1)" -lt 4500 ] || die "root is too big for the eMMC"
+grep -q venz-emmc-off /usr/local/sbin/venz-boot-update || die 'install the new venz-boot-update first'
+[ "$(fdtget -t s /boot/venz.dtb /soc/apb@d0000000/mmc@74000 status)" = okay ] || die "venz.dtb has the eMMC switched off"
+[ -d "/usr/lib/modules/$(uname -r)" ] || die "modules of the running kernel are missing"
+find_emmc
+! grep -qE "^${D}(p|[[:space:]])" /proc/mounts || die "$D is mounted"
+printf '%s 0x%x 0x10000\n' "$D" $ENV_OFF > /etc/fw_env.config
+fw_printenv -n bootcmd | grep -q 'fatload mmc 1 0x1080000 venz_boot' || die "run set-boot first"
+if ! cmp -s -n 512 "$D" /dev/zero; then [ "$(blkid -p -s PTUUID -o value "$D")" = $EMMC_ID ] || die "sector 0 is not empty and not ours"; fi
+[ "${1:-}" = --erase-android ] || { echo "DRY RUN OK: would erase Android on $D"; exit 0; }
+
+keep(){ sync; blockdev --flushbufs "$D"; echo 3 > /proc/sys/vm/drop_caches
+  dd if="$D" bs=512 skip=1 count=$((108*2048-1)) status=none | md5sum; dd if="$D" bs=1M skip=620 count=$((P2-620)) status=none | md5sum; }
+before=$(keep); case $before in *d41d8cd98f00b204e9800998ecf8427e*) die "could not read the kept areas";; esac; m=$(mktemp -d)
+finish(){ rc=$?; umount -R "$m" 2>/dev/null || true
+  if [ "$(keep)" = "$before" ]; then echo "kept areas unchanged"; else echo "A KEPT AREA CHANGED. DO NOT REBOOT OR POWER OFF." >&2; rc=9; fi
+  [ $rc = 0 ] && echo "INSTALLED on $D" || echo "INSTALL FAILED ($rc)" >&2; exit $rc; }
+trap finish EXIT
+printf 'label: dos\nlabel-id: 0x%s\nstart=%d, size=%d, type=c\nstart=%d, size=%d, type=83\n' $EMMC_ID $((108*2048)) $((512*2048)) $((P2*2048)) $((SIZE/512-P2*2048)) | sfdisk --wipe never --wipe-partitions never "$D"
+partx -u "$D"; udevadm settle
+at(){ cat "/sys/class/block/${D##*/}p$1/$2"; }
+[ "$(at 1 start) $(at 1 size)" = "$((108*2048)) $((512*2048))" ] || die "p1 is in the wrong place"
+[ "$(at 2 start) $(at 2 size)" = "$((P2*2048)) $((SIZE/512-P2*2048))" ] || die "p2 is in the wrong place"
+# old Android kernel (1356-1388 MiB) really gone, so storeboot falls through to "run update"
+dd if=/dev/zero of="${D}p2" bs=1M seek=0 count=32 conv=notrunc,fsync status=none
+mkfs.vfat -F 32 -n VENZEMMC "${D}p1" >/dev/null; mkfs.ext4 -q -F -E nodiscard -L venzemmc "${D}p2"
+mount "${D}p2" "$m"
+set +e
+tar -C / --one-file-system --xattrs --xattrs-include='*' --acls --numeric-owner --exclude='./tmp/*' --exclude='./var/tmp/*' --exclude='./var/cache/pacman/pkg/*' --exclude='./var/log/journal/*' -cpf - . | tar -C "$m" --xattrs --xattrs-include='*' --acls --numeric-owner -xpf -
+rc=("${PIPESTATUS[@]}"); set -e
+[ "${rc[0]}" -le 1 ] && [ "${rc[1]}" -eq 0 ] || die "copy failed (${rc[*]})"
+mkdir -p "$m"/{boot,proc,sys,dev,run,tmp}; chmod 1777 "$m/tmp"
+mount "${D}p1" "$m/boot"
+cp /boot/{KERNEL,venz.dtb,Image} "$m/boot/"; cp -r /boot/dtbs "$m/boot/"
+cp "$m/boot/KERNEL" "$m/boot/KERNEL.old"; cp "$m/boot/venz.dtb" "$m/boot/venz.dtb.old"
+sed -i "s/$CARD_ID-/$EMMC_ID-/g" "$m/etc/fstab"
+grep -q "^PARTUUID=$EMMC_ID-01 /boot .*nofail" "$m/etc/fstab" || die "fstab has no eMMC /boot"
+! grep -rIq "$CARD_ID" "$m/etc" || die "something in /etc still names the card"
+rm -f "$m/etc/venz-emmc-off"
+grep -q venz-emmc-off "$m/usr/local/sbin/venz-boot-update" || die "the copied venz-boot-update is the old one and would switch the eMMC off"
+rm -f "$m/etc/systemd/system/multi-user.target.wants/venz-grow-root.service"
+sed "s/@DEV@/1/g; s/@ROOT@/$EMMC_ID-02/" venz_boot.in > /tmp/venz_boot.txt
+mkimage -A arm -T script -C none -n venz -d /tmp/venz_boot.txt "$m/boot/venz_boot" >/dev/null
+umount -R "$m"; sync; echo 3 > /proc/sys/vm/drop_caches
+mount -o ro "${D}p1" "$m"; for f in KERNEL venz.dtb; do cmp /boot/$f "$m/$f"; done; mkimage -l "$m/venz_boot"; umount "$m"
+fsck.vfat -n "${D}p1"; e2fsck -fn "${D}p2"

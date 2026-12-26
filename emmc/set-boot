@@ -1,0 +1,28 @@
+#!/bin/bash
+# Runs on the box as root, booted from the card, BEFORE install. Changes one U-Boot variable: bootcmd.
+# Undo: dd if=/root/env.before.bin of=<eMMC> bs=64K seek=10048 count=1 conv=notrunc,fsync
+# Never run fw_setenv after a "Bad CRC" warning: it would write generic defaults and lose the reset-key path.
+set -euo pipefail
+cd "$(dirname "$0")"; . ./common.sh
+for c in fw_setenv fw_printenv mkimage; do command -v $c >/dev/null || die "missing $c"; done
+find_emmc
+mkimage -l /boot/venz_boot >/dev/null || die "the card has no valid venz_boot"
+grep -aq "root=PARTUUID=$CARD_ID-02" /boot/venz_boot && grep -aq "fatload mmc 0 0x14000000 KERNEL" /boot/venz_boot || die "the card's venz_boot does not start the card"
+printf '%s 0x%x 0x10000\n' "$D" $ENV_OFF > /etc/fw_env.config
+# the undo copy is written once and must be the stock env from the backup
+[ -s /root/env.before.bin ] || dd if="$D" of=/root/env.before.bin bs=64K skip=$((ENV_OFF/65536)) count=1 status=none
+[ "$(md5sum < /root/env.before.bin | cut -c1-32)" = $ENVMD5 ] || die "/root/env.before.bin is not the stock env from the backup"
+fw_printenv > /root/env.before 2>/root/env.err || die "env not readable"
+[ ! -s /root/env.err ] || die "fw_printenv complained: $(cat /root/env.err)"
+grep -qx 'bootcmd=run storeboot' /root/env.before || die "bootcmd is not the stock one"
+for v in preboot upgrade_key update recovery_from_sdcard storeboot; do grep -q "^$v=" /root/env.before || die "env lacks $v"; done
+new='if mmcinfo; then if fatload mmc 0 0x1080000 venz_boot; then autoscr 0x1080000; fi; fi; if fatload mmc 1 0x1080000 venz_boot; then autoscr 0x1080000; fi; run storeboot'
+[ "${1:-}" = --write ] || { echo "DRY RUN OK on $D; would set bootcmd=$new"; exit 0; }
+undo="restore with the dd line at the top of this script"
+fw_setenv bootcmd "$new" || die "fw_setenv failed; $undo"
+sync; blockdev --flushbufs "$D"; echo 3 > /proc/sys/vm/drop_caches
+fw_printenv > /root/env.after 2>/root/env.err || die "env not readable now; $undo"
+[ ! -s /root/env.err ] || die "env damaged; $undo"
+[ "$(fw_printenv -n bootcmd)" = "$new" ] || die "bootcmd did not read back; $undo"
+diff <(grep -v '^bootcmd=' /root/env.before | sort) <(grep -v '^bootcmd=' /root/env.after | sort) || die "other variables changed; $undo"
+echo "BOOT SET on $D"

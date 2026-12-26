@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Builds .scratch/venz-sd.img: FAT boot partition + ext4 root. Writes only inside this project.
+set -euo pipefail
+cd "$(dirname "$0")/.."; W=.scratch/build; mkdir -p $W
+# The box's own MAC (on its label, or `cat /sys/class/net/eth0/address` in Android): VENZ_MAC=aa:bb:cc:dd:ee:ff sd/build
+[ -z "${VENZ_MAC:-}" ] || echo "$VENZ_MAC" > $W/mac
+grep -qxE '([0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}' $W/mac 2>/dev/null || { echo "set VENZ_MAC first" >&2; exit 1; }
+SSH_KEY=${SSH_KEY:-$HOME/.ssh/id_ed25519.pub}; [ -s "$SSH_KEY" ] || { echo "set SSH_KEY to your public key" >&2; exit 1; }
+docker image inspect venz-alarm >/dev/null 2>&1 || gzip -dc .scratch/alarm/ArchLinuxARM-aarch64-latest.tar.gz | docker import --platform linux/arm64 - venz-alarm
+docker rm -f venz-build >/dev/null 2>&1 || true
+docker run --name venz-build --platform linux/arm64 --cpus 24 -v "$PWD/sd/overlay:/overlay:ro" -v "$PWD/sd/in-target.sh:/in-target.sh:ro" \
+  -v "$PWD/$W/mac:/mac:ro" -v "$SSH_KEY:/key.pub:ro" venz-alarm /bin/bash /in-target.sh
+docker export venz-build -o $W/root.tar
+docker run --rm --cpus 24 -v "$PWD/$W:/w" -v "$PWD/sd:/sd:ro" -e OWNER="$(id -u):$(id -g)" debian:trixie bash -euc '
+  apt-get -qq update >/dev/null; apt-get -qq install -y u-boot-tools dosfstools mtools e2fsprogs fdisk >/dev/null 2>&1
+  mkdir /r; tar -xpf /w/root.tar -C /r --numeric-owner --xattrs --xattrs-include="*"
+  rm -rf /r/.dockerenv /r/overlay /r/in-target.sh /r/mac /r/key.pub
+  cp /sd/overlay/etc/hostname /r/etc/hostname; printf "127.0.0.1 localhost venz\n::1 localhost venz\n" > /r/etc/hosts
+  ln -sf /run/systemd/resolve/stub-resolv.conf /r/etc/resolv.conf
+  mkimage -A arm -T script -C none -n venz -d /sd/aml_autoscript.cmd /r/boot/aml_autoscript
+  rm -f /w/boot.fat /w/root.ext4 /w/venz-sd.img
+  truncate -s 512M /w/boot.fat; mkfs.vfat -F 32 -n VENZBOOT /w/boot.fat >/dev/null; mcopy -s -i /w/boot.fat /r/boot/* ::; mdir -i /w/boot.fat ::
+  find /r/boot -mindepth 1 -delete
+  truncate -s 3584M /w/root.ext4; mkfs.ext4 -q -L venzroot -E lazy_itable_init=0,lazy_journal_init=0 -d /r /w/root.ext4; e2fsck -fn /w/root.ext4 | tail -1
+  truncate -s 4098M /w/venz-sd.img
+  printf "label: dos\nlabel-id: 0x56454e5a\nstart=2048, size=1048576, type=c\nstart=1050624, type=83\n" | sfdisk -q /w/venz-sd.img
+  dd if=/w/boot.fat of=/w/venz-sd.img bs=1M seek=1 conv=notrunc,sparse status=none
+  dd if=/w/root.ext4 of=/w/venz-sd.img bs=1M seek=513 conv=notrunc,sparse status=none
+  sfdisk -l /w/venz-sd.img; chown $OWNER /w/*'
+mv $W/venz-sd.img .scratch/venz-sd.img; docker rm venz-build >/dev/null; ls -l .scratch/venz-sd.img

@@ -1,0 +1,19 @@
+#!/bin/bash
+# Turns the packaged kernel and device tree into what the box's stock U-Boot can start.
+set -euo pipefail
+# without the boot partition the files would land in the root filesystem, where U-Boot never looks
+[ -e /.dockerenv ] || mountpoint -q /boot || { echo "/boot is not mounted" >&2; exit 1; }
+[ "${1:-}" != --check ] || exit 0
+cd /boot
+mkimage -A arm64 -O linux -T kernel -C none -a 0x1200000 -e 0x1200000 -n venz -d Image KERNEL.new >/dev/null
+cp dtbs/amlogic/meson-gxl-s905x-p212.dtb venz.dtb.new
+# Internal storage: on, unless /etc/venz-emmc-off exists (keeps Android's storage out of reach)
+if [ -e /etc/venz-emmc-off ]; then s=disabled; else s=okay; fi
+fdtput -t s venz.dtb.new /soc/apb@d0000000/mmc@74000 status $s
+fdtput -t x venz.dtb.new /memory@0 reg 0 0 0 40000000
+if [ -s /etc/venz-mac ]; then
+  # shellcheck disable=SC2046
+  fdtput -t bx venz.dtb.new /soc/ethernet@c9410000 local-mac-address $(tr ':' ' ' < /etc/venz-mac)
+fi
+for f in KERNEL venz.dtb; do [ ! -e $f ] || mv -f $f $f.old; mv -f $f.new $f; done
+sync
