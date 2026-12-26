@@ -8,6 +8,8 @@ The plan for mine: a small, quiet box at home for digital signage, a print serve
 
 **Status: work in progress.** My V10L runs Arch from its internal storage, starts by itself and is on Wi-Fi.
 
+**[The whole process, step by step](docs/GUIDE.md)**: backup, first start, install, Wi-Fi, and how to get back in.
+
 ## The box
 
 | | |
@@ -32,11 +34,12 @@ There are V10 boxes with other hardware inside. Check yours before you use anyth
 | Wi-Fi | works on 2.4 GHz with the out-of-tree driver |
 | HDMI | text console works at 1080p |
 | Graphics, HDMI-CEC | drivers load, not tested yet |
-| Sound (HDMI, AV, optical) | sound card shows up; optical is in the new device tree; nothing tested |
+| Sound (HDMI, AV, optical) | all outputs show up, nothing played yet |
 | USB | the hub shows up, no device tested yet |
 | IR remote | receiver shows up, buttons not mapped yet |
-| Front lights, reset button as a normal key | in the new device tree, not tested on the box yet |
+| Front lights, reset button as a normal key | show up, not tried by hand yet |
 | Bluetooth | none found |
+| New Wi-Fi from an SD card | works with simulated cards, not tried with a real one yet |
 
 With 776 MB usable it idles at about 100 MB. Hyprland won't run on the GPU, because it needs OpenGL ES 3.0.
 
@@ -46,6 +49,8 @@ You need a PC with Docker (with arm64 emulation), `gpg`, `curl` and an SSH key. 
 
 ```bash
 sd/fetch                                   # Arch Linux ARM, signature checked
+wifi/build                                 # Wi-Fi driver
+dt/build                                   # device tree for the V10L
 VENZ_MAC=aa:bb:cc:dd:ee:ff sd/build        # the box's own MAC; makes .scratch/venz-sd.img
 ```
 
@@ -73,6 +78,8 @@ The short version: keep the bootloader, its partition table and its settings byt
 
 Put your network in `wifi.txt` on the card's first partition (`/boot/wifi.txt` on the box) and it connects at every start. The driver only fits the kernel it was built for, so kernel updates are held back in `pacman.conf`.
 
+Moving the box? Put a `wifi.txt` with the new network on any FAT card, put it in the slot and start the box. If that network works, the box keeps it. [How it works](docs/GUIDE.md#9-move-the-box-to-another-network-with-an-sd-card)
+
 ## If your network dies when the box is off
 
 Twice my whole network stalled while the box was off but still plugged in with its network cable. My PC had counted 155 Ethernet "pause" frames and only 2 "resume" ones. So the image turns Ethernet flow control off and shuts the port down at power-off. I haven't retested it on the router with the box switched off yet.
@@ -82,7 +89,8 @@ Twice my whole network stalled while the box was off but still plugged in with i
 - `sd/`: builds the microSD image
 - `emmc/`: installs to the internal storage
 - `wifi/`: builds the Wi-Fi driver
-- `dt/`: device tree for the V10L (`dt/build` compiles it; it isn't used by the image yet)
+- `dt/`: device tree for the V10L (`dt/build` compiles it)
+- `docs/GUIDE.md`: the whole process, step by step
 - `docs/RESEARCH.md`: what I found out about the box, and how sure I am of it
 
 ## Related work

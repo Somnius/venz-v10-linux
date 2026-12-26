@@ -1,0 +1,9 @@
+#!/bin/bash
+# The box has no clock battery, so new backups start as wifi_previous.txt.
+# Once the time comes from the internet they get it as their name: wifi_2026-12-27_001500.txt
+set -euo pipefail; shopt -s nullglob; cd /boot/wifi-backup 2>/dev/null || exit 0
+p=(wifi_previous*.txt); [ ${#p[@]} -gt 0 ] || exit 0
+until [ "$(timedatectl show -p NTPSynchronized --value)" = yes ]; do sleep 5; done
+for f in wifi_previous*.txt; do s=$(date +%F_%H%M%S); n=wifi_$s.txt; i=1
+  while [ -e "$n" ]; do i=$((i+1)); n=wifi_$s-$i.txt; done
+  mv -n "$f" "$n"; echo "$f is now $n"; done; sync

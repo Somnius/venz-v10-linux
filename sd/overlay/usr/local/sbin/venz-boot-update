@@ -6,7 +6,9 @@ set -euo pipefail
 [ "${1:-}" != --check ] || exit 0
 cd /boot
 mkimage -A arm64 -O linux -T kernel -C none -a 0x1200000 -e 0x1200000 -n venz -d Image KERNEL.new >/dev/null
-cp dtbs/amlogic/meson-gxl-s905x-p212.dtb venz.dtb.new
+# our own device tree if it is installed, else the reference board it is based on
+d=/usr/local/share/venz/venz-v10l.dtb; [ -s $d ] || d=dtbs/amlogic/meson-gxl-s905x-p212.dtb
+cp $d venz.dtb.new
 # Internal storage: on, unless /etc/venz-emmc-off exists (keeps Android's storage out of reach)
 if [ -e /etc/venz-emmc-off ]; then s=disabled; else s=okay; fi
 fdtput -t s venz.dtb.new /soc/apb@d0000000/mmc@74000 status $s

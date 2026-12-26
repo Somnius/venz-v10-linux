@@ -63,6 +63,8 @@ Raw captures and photos are in `.scratch/` (git-ignored: they hold MACs and a se
 - [V] systemd sees the Ethernet driver as `st_gmac`. Flow control is off with our `.link` file.
 - [I] The LAN stalls came from the powered-off box sending pause frames: they fit the counters and the timing, but weren't captured from the box itself.
 
+- [V] The V10L device tree boots: 4 lights, the button, two sound devices, no Bluetooth errors, 776 MB usable.
+
 ## Sources
 - https://github.com/omamobile/omamobile (README, CONTRIBUTING, docs/DEVICES.md)
 - https://github.com/hyprwm/Hyprland/blob/main/src/render/OpenGL.cpp

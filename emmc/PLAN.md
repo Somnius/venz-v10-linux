@@ -16,7 +16,7 @@ Goal: Android goes, Arch boots from eMMC at power-on, headless. The vendor U-Boo
 - p2 ext4 1356 MiB to the end (old boot, system, data), root. It starts at `boot` so that `storeboot` fails for good, and leaves `instaboot` alone because the stock `recovery_from_flash` runs `wipeisb`, which may write there.
 - Kept byte for byte: sectors 1 up to 108 MiB, and 620-1356 MiB except the env.
 
-## Steps
+## Steps (all done on 2026-12-26)
 1. On the card, over SSH: new `venz-boot-update` (leaves the eMMC on), `dosfstools`, and a card copy of `venz_boot` (device 0, root 56454e5a-02). Start with the reset key once. Check the eMMC shows up and `dmesg` has no mmc errors.
 2. `emmc/set-boot` (dry run), then `--write`. Changes `bootcmd` only, reads it back, compares every other variable. Copy `/root/env.before.bin` off the box.
 3. Reset key + card: shows the way back still works. Check `bootcmd` survived.

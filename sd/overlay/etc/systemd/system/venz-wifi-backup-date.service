@@ -1,0 +1,11 @@
+[Unit]
+Description=Put the date in the names of new Wi-Fi backups
+After=venz-wifi.service
+RequiresMountsFor=/boot
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/venz-wifi-backup-date
+
+[Install]
+WantedBy=multi-user.target

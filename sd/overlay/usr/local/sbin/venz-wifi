@@ -1,23 +1,68 @@
 #!/bin/bash
-# Reads /boot/wifi.txt and connects. Never prints the password.
+# Connects to the network in /boot/wifi.txt. Never prints a password.
+# A card in the SD slot with its own wifi.txt goes first: if that network works, its file replaces
+# /boot/wifi.txt and the old one is kept in /boot/wifi-backup/. If not, the old network is used again.
+# The card is only read. VENZ_CARD=/dev/... picks the device for a test.
 set -euo pipefail
-F=/boot/wifi.txt; I=wlan0; C=/etc/wpa_supplicant/wpa_supplicant-$I.conf; umask 077
+F=/boot/wifi.txt; I=wlan0; C=/etc/wpa_supplicant/wpa_supplicant-$I.conf; M=/run/venz-card; T=/run/venz-card-wifi.txt; umask 077
 [ -e $F ] || cp /usr/local/share/venz/wifi.txt $F
-get(){ sed -n "s/^$1=//p" $F | tail -1 | tr -d '\r'; }
-ssid=$(get SSID); pass=$(get PASSWORD); country=$(get COUNTRY)
-[ -n "$ssid" ] || { echo "no SSID in $F yet, Wi-Fi stays off"; systemctl stop wpa_supplicant@$I.service; exit 0; }
-n=$(printf %s "$pass" | wc -c)
-[ "$n" = 0 ] || { [ "$n" -ge 8 ] && [ "$n" -le 63 ]; } || { echo "the password in $F must have 8 to 63 characters" >&2; exit 1; }
+
+get(){ sed '1s/^\xef\xbb\xbf//' "$2" | tr -d '\r' | sed -n "s/^$1=//p" | tail -1; }
+
+# check FILE: is it usable? says why not
+check(){ local s p n; s=$(get SSID "$1"); p=$(get PASSWORD "$1"); n=$(printf %s "$p" | wc -c)
+  [ -n "$s" ] || { echo "no SSID in it"; return 1; }
+  [ "$(printf %s "$s" | wc -c)" -le 32 ] || { echo "the SSID is longer than 32 characters"; return 1; }
+  [ "$n" = 0 ] || { [ "$n" -ge 8 ] && [ "$n" -le 63 ]; } || { echo "the password must have 8 to 63 characters"; return 1; }
+  if printf %s "$p" | LC_ALL=C grep -q '[^ -~]'; then echo "the password has characters that Wi-Fi passwords can't have"; return 1; fi; }
+
+# start FILE: write the settings and start connecting
+start(){ local s p c; s=$(get SSID "$1"); p=$(get PASSWORD "$1"); c=$(get COUNTRY "$1")
+  mkdir -p /etc/wpa_supplicant
+  { echo "ctrl_interface=/run/wpa_supplicant"; if [[ $c =~ ^[A-Z]{2}$ ]]; then echo "country=$c"; fi
+    echo "network={"; echo "	ssid=$(printf %s "$s" | od -An -v -tx1 | tr -d ' \n')"; echo "	scan_ssid=1"
+    # wpa_supplicant takes everything between the first and the last quote, so quotes in the password are fine
+    if [ -z "$p" ]; then echo "	key_mgmt=NONE"; else printf '\tkey_mgmt=WPA-PSK\n\tpsk="%s"\n' "$p"; fi; echo "}"; } > $C.new
+  mv $C.new $C; systemctl stop wpa_supplicant@$I.service; ip addr flush dev $I || true
+  systemctl start wpa_supplicant@$I.service; networkctl reconfigure $I 2>/dev/null || true; }
+
+# connected: joined the network and got an address from its router, within 45 seconds
+connected(){ local i; for i in $(seq 1 45); do sleep 1
+    if wpa_cli -i $I status 2>/dev/null | grep -qx wpa_state=COMPLETED && ip -4 -o addr show dev $I scope global | grep -q inet; then return 0; fi; done; return 1; }
+
+# card_file: copy wifi.txt (or boot/wifi.txt) from a FAT or exFAT card to $T
+card_file(){ local b d parts p f; rm -f $T; d=${VENZ_CARD:-}
+  if [ -z "$d" ]; then udevadm settle -t 5 || true
+    for b in /sys/block/mmcblk?; do if [ "$(cat "$b/device/type" 2>/dev/null)" = SD ]; then d=/dev/${b##*/}; fi; done; fi
+  [ -n "$d" ] || return 1
+  parts=$(lsblk -rnpo NAME,FSTYPE "$d" | awk '$2=="vfat"||$2=="exfat"{print $1}'); mkdir -p $M
+  for p in $parts; do
+    mount -o ro,nosuid,nodev,noexec "$p" $M 2>/dev/null || continue
+    for f in $M/wifi.txt $M/boot/wifi.txt; do if [ ! -e $T ] && [ -f "$f" ]; then head -c 4096 "$f" > $T; fi; done
+    umount $M; [ ! -e $T ] || return 0; done
+  return 1; }
+
+# the old file is kept as wifi_previous.txt; venz-wifi-backup-date puts the date in its name once the clock is right
+keep(){ local b=/boot/wifi-backup/wifi_previous.txt n=1; mkdir -p /boot/wifi-backup
+  while [ -e "$b" ]; do n=$((n+1)); b=/boot/wifi-backup/wifi_previous-$n.txt; done
+  cp $F "$b"; cp $T $F.new; sync; mv -f $F.new $F; sync; echo "saved the card's network; the old settings are in $b"
+  systemctl restart --no-block venz-wifi-backup-date.service; }
+
 # the chip has no address of its own and the driver would make up a new one at every start: keep one, made from the wired address.
 # It has to look like a factory address (00:e0:4c is Realtek), the driver ignores others
 O=/etc/modprobe.d/venz-wifi-mac.conf
 if [ ! -s $O ]; then w=$(cat /etc/venz-mac 2>/dev/null || cat /sys/class/net/e*/address | head -1); echo "options 8189es rtw_initmac=00:e0:4c:${w#*:*:*:}" > $O; rmmod 8189es 2>/dev/null || true; fi
 modprobe 8189es || { echo "no Wi-Fi driver for kernel $(uname -r)" >&2; exit 1; }
-for _ in $(seq 1 20); do [ -e /sys/class/net/$I ] && break; sleep 0.5; done
+for _ in $(seq 1 20); do [ ! -e /sys/class/net/$I ] || break; sleep 0.5; done
 [ -e /sys/class/net/$I ] || { echo "$I did not appear" >&2; exit 1; }
-mkdir -p /etc/wpa_supplicant
-{ echo "ctrl_interface=/run/wpa_supplicant"; [[ ! $country =~ ^[A-Z]{2}$ ]] || echo "country=$country"
-  echo "network={"; echo "	ssid=$(printf %s "$ssid" | od -An -v -tx1 | tr -d ' \n')"; echo "	scan_ssid=1"
-  # wpa_supplicant takes everything between the first and the last quote, so quotes in the password are fine
-  if [ "$n" = 0 ]; then echo "	key_mgmt=NONE"; else printf '\tkey_mgmt=WPA-PSK\n\tpsk="%s"\n' "$pass"; fi; echo "}"; } > $C.new
-mv $C.new $C; systemctl restart wpa_supplicant@$I.service; echo "connecting to the network named in $F"
+
+if card_file; then
+  if cmp -s <(for k in SSID PASSWORD COUNTRY; do get $k $T; done) <(for k in SSID PASSWORD COUNTRY; do get $k $F; done); then echo "the card has the same network as $F"
+  elif ! why=$(check $T); then echo "ignoring the card's wifi.txt: $why"
+  else echo "trying the network from the card"; start $T
+    if connected; then keep; rm -f $T; exit 0; fi
+    echo "the card's network did not work, going back to $F"; fi
+  rm -f $T
+fi
+if ! why=$(check $F); then echo "Wi-Fi stays off, $F: $why"; systemctl stop wpa_supplicant@$I.service; exit 0; fi
+start $F; echo "connecting to the network in $F"
