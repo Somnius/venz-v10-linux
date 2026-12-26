@@ -36,7 +36,7 @@ There are V10 boxes with other hardware inside. Check yours before you use anyth
 | Graphics, HDMI-CEC | drivers load, not tested yet |
 | Sound (HDMI, AV, optical) | all outputs show up, nothing played yet |
 | USB | the hub shows up, no device tested yet |
-| IR remote | receiver shows up, buttons not mapped yet |
+| IR remote | published V10 button list loaded, not checked with the remote yet |
 | Front lights, reset button as a normal key | show up, not tried by hand yet |
 | Bluetooth | none found |
 | Print server (CUPS) | runs with logins and encryption, no real printer tried yet |
@@ -126,4 +126,4 @@ Twice my whole network stalled while the box was off but still plugged in with i
 
 ## License
 
-MIT for what's in this repo, except `wifi/*.patch`, which follows the driver's own license (GPL-2.0), and the device tree in `dt/`, which is GPL-2.0+ or MIT like the kernel files it's based on. "Venz" belongs to its owner; this is a hobby project with no connection to them.
+MIT for what's in this repo, except `wifi/*.patch`, which follows the driver's own license (GPL-2.0), the remote's button list (GPL-2.0+, from the kernel keymap by Christian Hewitt), and the device tree in `dt/`, which is GPL-2.0+ or MIT like the kernel files it's based on. "Venz" belongs to its owner; this is a hobby project with no connection to them.

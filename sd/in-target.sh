@@ -6,7 +6,8 @@ cp -a --no-preserve=ownership /overlay/. /
 cp /mac /etc/venz-mac
 chmod 755 /usr/local/sbin/venz-*
 [ ! -s /dt/venz-v10l.dtb ] || install -m644 /dt/venz-v10l.dtb /usr/local/share/venz/venz-v10l.dtb
-pacman -Syu --noconfirm --needed --disable-sandbox uboot-tools dtc zram-generator iw wpa_supplicant wireless-regdb ethtool
+pacman -Syu --noconfirm --needed --disable-sandbox --overwrite etc/rc_maps.cfg uboot-tools dtc zram-generator iw wpa_supplicant wireless-regdb ethtool v4l-utils
+cp /overlay/etc/rc_maps.cfg /etc/rc_maps.cfg
 [ -s /boot/KERNEL ] && [ -s /boot/venz.dtb ] || /usr/local/sbin/venz-boot-update
 # the Wi-Fi driver only fits one kernel version: hold the kernel back while it's in use
 if [ -s /wifi/8189es.ko ]; then
