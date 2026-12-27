@@ -33,6 +33,7 @@ There are V10 boxes with other hardware inside. Check yours before you use anyth
 | Boot from internal storage, no button needed | works, also without a card |
 | Wi-Fi | works on 2.4 GHz with the out-of-tree driver |
 | HDMI | text console works at 1080p |
+| HDMI dashboard | tmux dashboard on tty1 while a screen is connected: GPU frequency pane over btop. Hotplug tested on the box: replug starts it in ~2 s, unplug stops it and brings the login prompt back. Console font is JetBrains Mono (converted to PSF), set in `/etc/vconsole.conf` |
 | Graphics, HDMI-CEC | drivers load, not tested yet |
 | Sound (HDMI, AV, optical) | all outputs show up, nothing played yet |
 | USB | the hub shows up, no device tested yet |
@@ -93,6 +94,8 @@ Twice my whole network stalled while the box was off but still plugged in with i
 - `cups/`: print server with logins and encryption
 - `dt/`: device tree for the V10L (`dt/build` compiles it)
 - `docs/GUIDE.md`: the whole process, step by step
+- `docs/ARCHITECTURE.md`: how it fits together and what must not be touched
+- `docs/OPERATIONS.md`: health check, updates, printers, tests, rescue
 - `docs/RESEARCH.md`: what I found out about the box, and how sure I am of it
 
 ## Related work
@@ -126,4 +129,4 @@ Twice my whole network stalled while the box was off but still plugged in with i
 
 ## License
 
-MIT for what's in this repo, except `wifi/*.patch`, which follows the driver's own license (GPL-2.0), the remote's button list (GPL-2.0+, from the kernel keymap by Christian Hewitt), and the device tree in `dt/`, which is GPL-2.0+ or MIT like the kernel files it's based on. "Venz" belongs to its owner; this is a hobby project with no connection to them.
+MIT for what's in this repo, except `wifi/*.patch`, which follows the driver's own license (GPL-2.0), the remote's button list (GPL-2.0+, from the kernel keymap by Christian Hewitt), the device tree in `dt/`, which is GPL-2.0+ or MIT like the kernel files it's based on, and the console font in `sd/overlay/usr/share/kbd/consolefonts/`, which is JetBrains Mono (SIL OFL 1.1, via the Nerd Fonts TTF) converted to PSF. "Venz" belongs to its owner; this is a hobby project with no connection to them.

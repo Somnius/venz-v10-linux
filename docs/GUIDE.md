@@ -17,7 +17,8 @@ Everything here was done on one box. Other V10 boxes can have different hardware
 - [11. The network that died when the box was off](#11-the-network-that-died-when-the-box-was-off)
 - [12. If it doesn't start](#12-if-it-doesnt-start)
 - [13. Print server](#13-print-server)
-- [14. What's tested and what isn't](#14-whats-tested-and-what-isnt)
+- [14. Console font and HDMI dashboard](#14-console-font-and-hdmi-dashboard)
+- [15. What's tested and what isn't](#15-whats-tested-and-what-isnt)
 
 ## 1. What you need
 
@@ -107,7 +108,8 @@ pacman -S dosfstools                      # on the box
 `emmc/common.sh` holds the values of my box. Read yours and compare before you change them:
 
 ```bash
-D=/dev/mmcblk1                            # the internal storage; check with lsblk
+# the internal storage: the one that says MMC, a card says SD
+D=; for b in /sys/block/mmcblk?; do [ "$(cat $b/device/type)" != MMC ] || D=/dev/${b##*/}; done; echo "$D"
 blockdev --getsize64 $D                                                   # SIZE
 dd if=$D bs=512 skip=1 count=8191 status=none | md5sum                    # BLMD5, the bootloader
 dd if=$D bs=1M skip=36 count=1 status=none | head -c 3                    # must say MPT
@@ -126,7 +128,7 @@ mkimage -A arm -T script -C none -n venz -d /tmp/venz_boot.txt /boot/venz_boot
 Then change one U-Boot setting, `bootcmd`:
 
 ```bash
-./set-boot                                # dry run, writes nothing
+./set-boot                                # dry run, leaves U-Boot's settings alone
 ./set-boot --write
 ```
 
@@ -191,7 +193,7 @@ COUNTRY=GR
 
 Write everything as it is, without quotes. It works with WPA2 and open networks. Then run `systemctl restart venz-wifi`, or restart the box. The password is stored as plain text, readable by root and by anyone who has the storage or the card in hand.
 
-- **Kernel updates are on hold.** The driver fits exactly one kernel, so `linux-aarch64` is in `IgnorePkg`. Updating it without a new driver cuts the box off if Wi-Fi is its only way in.
+- **Kernel updates are on hold.** The driver fits exactly one kernel, so `linux-aarch64` and `linux-aarch64-headers` are in `IgnorePkg`. Updating the kernel without a new driver cuts the box off if Wi-Fi is its only way in. [How to do it](OPERATIONS.md#new-kernel)
 - **The chip has no address of its own.** The driver makes up a new MAC at every start, so the router kept handing out new IPs. `venz-wifi` gives it a fixed one, made from the wired MAC. The driver ignores "locally administered" addresses, so it uses Realtek's `00:e0:4c` prefix.
 - **Power saving is off** (`rtw_power_mgnt=0`), because this box is always plugged in.
 
@@ -234,8 +236,9 @@ It also removes the Bluetooth chip, which this box doesn't have. The lights are 
 `venz-boot-update` puts the kernel and device tree in the form U-Boot needs, and runs after every kernel update. To use a new device tree:
 
 ```bash
+dt/build                                                               # on the PC
 scp .scratch/dt/venz-v10l.dtb root@<address>:/usr/local/share/venz/    # on the PC
-venz-boot-update && reboot                                             # on the box
+venz-boot-update && fdtget /boot/venz.dtb / model                      # on the box, then reboot
 ```
 
 The last kernel and device tree stay in `/boot` as `KERNEL.old` and `venz.dtb.old`. U-Boot only uses them when the new files are missing, not when they're broken, so have the rescue card ready.
@@ -258,9 +261,9 @@ Flow control does show as off, but I haven't repeated the test with the box swit
 ## 12. If it doesn't start
 
 1. **Put the rescue card in, hold the reset button and plug the power in** for about 10 seconds. This starts Linux from the card, whatever is on the internal storage.
-2. Mount the internal storage and fix it: `mount /dev/mmcblk1p2 /mnt && mount /dev/mmcblk1p1 /mnt/boot`.
-3. If only the device tree or kernel is bad, copy `venz.dtb.old` or `KERNEL.old` over the new file.
-4. If U-Boot's settings are damaged, write `env.before.bin` back as in [section 6](#6-let-the-box-start-linux-by-itself).
+2. Find and mount the internal storage as in [OPERATIONS.md](OPERATIONS.md#rescue), and fix it there.
+3. If only the device tree or kernel is bad, copy `venz.dtb.old` or `KERNEL.old` over the new file. The old kernel also needs its old modules, see [OPERATIONS.md](OPERATIONS.md#new-kernel).
+4. If U-Boot's settings are damaged, write `env.before.bin` back as in [section 6](#6-let-the-box-start-linux-by-itself). These are the stock settings, so the box won't start Linux from its internal storage by itself until `bootcmd` is set again.
 
 If the kernel starts and then crashes, the box restarts every 10 seconds. If it can't find its root partition, it waits forever. In both cases, use the card.
 
@@ -284,10 +287,47 @@ Then open `https://<address>:631`. The browser warns about the certificate, beca
 
 - Everything goes through TLS 1.2 or newer. Plain `http` gets turned away.
 - Only the local network can connect.
-- The logins are for printing only and can't be used for SSH or the console. `root` and `alarm` can't log in to CUPS, so their default passwords don't open it. That rule is in `/etc/pam.d/cups`.
+- The logins are for printing only and can't be used for SSH or the console. `root` and `alarm` can't log in to CUPS, whatever their password is. That rule is in `/etc/pam.d/cups`.
 - `ipp-usb` is there for newer USB printers that work without a driver. Many older ones need the maker's driver, which often only exists for x86 PCs.
 
-## 14. What's tested and what isn't
+## 14. Console font and HDMI dashboard
+
+Two things make the HDMI console usable: a font that fits the screen, and a dashboard that takes over tty1 when a screen is plugged in.
+
+### The font
+
+The console font is JetBrains Mono, from the Nerd Fonts TTF (SIL OFL 1.1; on Arch the package is `ttf-jetbrains-mono-nerd-basic`, or download it from nerdfonts.com). The Linux console wants PSF2, so the TTF goes through two tools: `otf2bdf` turns it into a BDF bitmap, and `bdf2psf` turns that into PSF2.
+
+```bash
+otf2bdf -p 22 -r 96 -o jetbrainsmono.bdf JetBrainsMonoNerdFont-Regular.ttf
+bdf2psf --fb jetbrainsmono.bdf \
+  /usr/share/bdf2psf/standard.equivalents \
+  /usr/share/bdf2psf/fontsets/Uni1.512+ascii.set+linux.set+useful.set \
+  512 jetbrainsmono.psf
+```
+
+The result is 13×22 px glyphs, 512 positions, Unicode. Three things to know:
+
+- `otf2bdf` exits with status 8 even when it worked. Check the output file, not the exit code.
+- The sets are joined with `+`: `ascii.set`, `linux.set` and `useful.set` give ASCII, the Linux console symbols and the useful extras. Without `useful.set` the box and block characters btop draws are missing.
+- `bdf2psf` needs the BDF's `AVERAGE_WIDTH` to be a multiple of 10. `otf2bdf` writes it in tenths of a point, so a size that lands off a multiple of 10 has to be adjusted before converting.
+
+The font goes to `/usr/share/kbd/consolefonts/jetbrainsmono.psf` and is selected by `FONT=jetbrainsmono` in `/etc/vconsole.conf`. Both are in `sd/overlay`. tty1 is 147×49 with it.
+
+### The dashboard
+
+`venz-dashboard` (a script plus a systemd unit, both in `sd/overlay`) watches the HDMI connector `/sys/class/drm/card0-HDMI-A-1/status` every 5 s. When a screen is connected it masks `getty@tty1` and runs a tmux dashboard on tty1: a thin top pane with the GPU frequency and a large bottom pane with btop. It restores the login prompt when the dashboard exits or the screen is unplugged. meson-drm reports both directions (replug in ~2 s, unplug in up to ~30 s), so the 5 s poll is enough.
+
+btop can't show custom values, so the GPU frequency gets its own pane. `venz-gpu-freq` reads `/sys/class/devfreq/d00c0000.gpu/cur_freq` (the Mali-450's devfreq node, the only one on this box) and prints it in MHz, refreshing every 5 s. The dashboard sizes the panes for tty1's 147×49: the GPU pane is 1 line, btop gets the other 47. tmux is started with `TERM=linux` because the systemd service has no `TERM` and tmux would fall back to `dumb`, which can't attach to the console.
+
+btop reads `/etc/btop/btop.conf`. Two settings matter here:
+
+- `graph_symbol = "tty"`: the font has no braille glyphs, so btop's default braille graphs would render as missing boxes. The `tty` symbol set uses three characters that work with most fonts.
+- `shown_boxes = "cpu mem net proc gpu0"`: the GPU box is listed like pressing 5 in btop, but it shows no data on this box — btop is built with `GPU_SUPPORT=false` and the Mali-450 has no monitoring backend. It renders as an empty box.
+
+Tested on the box: replug starts the dashboard in ~2 s with getty masked, unplug stops it and brings the login prompt back in ~30 s. The font renders cleanly on tty1. The GPU pane shows the current frequency (125 MHz idle, up to 744 MHz), and stopping the service kills the tmux session and restores getty with no stray processes.
+
+## 15. What's tested and what isn't
 
 Tested on the box:
 
@@ -295,6 +335,7 @@ Tested on the box:
 - install to the internal storage, and start without a card
 - Ethernet, SSH, Wi-Fi with WPA2
 - HDMI text console at 1080p
+- the HDMI dashboard and console font: a tmux dashboard on tty1 (GPU frequency pane over btop) when a screen is connected, JetBrains Mono in PSF
 - the SD card network switch, with two simulated cards: a wrong password and a working network
 - CUPS: right, wrong and default logins over the network, with a dummy printer
 - the V10L device tree: it boots, and the lights, button and second sound output show up

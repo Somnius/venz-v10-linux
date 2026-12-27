@@ -1,0 +1,10 @@
+#!/bin/bash
+# Mali GPU frequency for the dashboard's top tmux pane. Refreshes every 5 s.
+# devfreq reports cur_freq in Hz; the pane shows it in MHz. Hardcoded device:
+# this box has a single devfreq node (the Mali-450), d00c0000.gpu.
+FREQ=/sys/class/devfreq/d00c0000.gpu/cur_freq
+while true; do
+  cur=$(cat "$FREQ" 2>/dev/null || echo 0)
+  printf '\rGPU %d MHz' $((cur / 1000000))   # \r keeps it on one line, no scroll
+  sleep 5
+done

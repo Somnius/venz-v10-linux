@@ -1,0 +1,43 @@
+#!/bin/bash
+# Shows a tmux dashboard on tty1 (GPU frequency pane over btop) while an HDMI screen
+# is connected, polling the connector every 5 s.
+# The login prompt (getty@tty1) is masked while the dashboard runs and restored when it stops.
+# Hotplug works both ways on meson-drm (verified on the box): replug is caught in ~2 s,
+# unplug in up to ~30 s, so the 5 s poll is enough. Only card0-HDMI-A-1 is watched.
+set -euo pipefail
+CONN=/sys/class/drm/card0-HDMI-A-1/status
+GETTY=getty@tty1.service
+
+show(){  # take over tty1 with a tmux dashboard (GPU frequency pane over btop) until it exits or the screen goes away
+  systemctl mask "$GETTY"
+  systemctl stop "$GETTY"
+  # tty1 is 147x49 with the jetbrainsmono font. Top pane runs venz-gpu-freq, the
+  # rest runs btop. Status line is off so the panes fill the whole console.
+  tmux new-session -d -s dash -x 147 -y 49 /usr/local/sbin/venz-gpu-freq
+  tmux set -t dash -g status off
+  tmux split-window -v -t dash -l 47 btop -c /etc/btop/btop.conf --force-utf
+  # TERM=linux so tmux has the console's clear/scroll capabilities (the systemd
+  # service has no TERM, which would make tmux fall back to dumb and fail to attach)
+  TERM=linux tmux attach-session -t dash </dev/tty1 >/dev/tty1 2>&1 &
+  local gp=$!
+  while true; do
+    kill -0 "$gp" 2>/dev/null || break                      # dashboard exited by itself
+    cur=$(cat "$CONN" 2>/dev/null || echo disconnected)
+    [ "$cur" = connected ] || { kill "$gp" 2>/dev/null; break; }  # screen unplugged
+    sleep 5
+  done
+  wait "$gp" 2>/dev/null || true
+  tmux kill-session -t dash 2>/dev/null || true
+  systemctl unmask "$GETTY"
+  systemctl start "$GETTY"
+}
+
+trap 'tmux kill-session -t dash 2>/dev/null || true; systemctl unmask "$GETTY"; systemctl start "$GETTY"' EXIT
+
+prev=disconnected
+while true; do
+  cur=$(cat "$CONN" 2>/dev/null || echo disconnected)  # connector may not exist yet at boot
+  if [ "$cur" = connected ] && [ "$prev" != connected ]; then show; fi
+  prev=$cur
+  sleep 5
+done

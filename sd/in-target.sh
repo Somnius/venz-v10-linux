@@ -6,7 +6,7 @@ cp -a --no-preserve=ownership /overlay/. /
 cp /mac /etc/venz-mac
 chmod 755 /usr/local/sbin/venz-*
 [ ! -s /dt/venz-v10l.dtb ] || install -m644 /dt/venz-v10l.dtb /usr/local/share/venz/venz-v10l.dtb
-pacman -Syu --noconfirm --needed --disable-sandbox --overwrite etc/rc_maps.cfg uboot-tools dtc zram-generator iw wpa_supplicant wireless-regdb ethtool v4l-utils
+pacman -Syu --noconfirm --needed --disable-sandbox --overwrite etc/rc_maps.cfg uboot-tools dtc zram-generator iw wpa_supplicant wireless-regdb ethtool v4l-utils btop tmux
 cp /overlay/etc/rc_maps.cfg /etc/rc_maps.cfg
 [ -s /boot/KERNEL ] && [ -s /boot/venz.dtb ] || /usr/local/sbin/venz-boot-update
 # the Wi-Fi driver only fits one kernel version: hold the kernel back while it's in use
@@ -16,7 +16,7 @@ if [ -s /wifi/8189es.ko ]; then
   sed -i 's/^#\?IgnorePkg *=.*/IgnorePkg   = linux-aarch64 linux-aarch64-headers/' /etc/pacman.conf
 fi
 cp /usr/local/share/venz/wifi.txt /boot/wifi.txt
-systemctl enable venz-grow-root.service venz-ethernet-off.service venz-wifi.service venz-wifi-backup-date.service sshd systemd-networkd systemd-resolved systemd-timesyncd
+systemctl enable venz-grow-root.service venz-ethernet-off.service venz-wifi.service venz-wifi-backup-date.service venz-dashboard.service sshd systemd-networkd systemd-resolved systemd-timesyncd
 for h in /root /home/alarm; do install -d -m700 "$h/.ssh"; install -m600 /key.pub "$h/.ssh/authorized_keys"; done
 chown -R alarm:alarm /home/alarm/.ssh
 ln -sf /usr/share/zoneinfo/Europe/Athens /etc/localtime

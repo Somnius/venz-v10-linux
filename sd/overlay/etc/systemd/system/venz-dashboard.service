@@ -1,0 +1,8 @@
+[Unit]
+Description=HDMI dashboard: btop on tty1 while a screen is connected
+
+[Service]
+ExecStart=/usr/local/sbin/venz-dashboard
+
+[Install]
+WantedBy=multi-user.target

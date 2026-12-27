@@ -23,7 +23,7 @@ Goal: Android goes, Arch boots from eMMC at power-on, headless. The vendor U-Boo
 4. Plain power-on with the card: `venz.via=bootcmd` in /proc/cmdline proves U-Boot accepted our env and the new `bootcmd` starts the card. Android is still there up to this point.
 5. `emmc/install` (dry run), then `--erase-android`. Compares the kept areas with their checksums on every exit, also after an error.
 6. With the card in, a temporary card `venz_boot` tries `mmc 1` first and the card second. `findmnt /` showing 56454e5b-02 proves the eMMC boots, with the card still as the net.
-7. Put the card's `venz_boot` back, then power on without the card.
+7. Power on without the card. The card keeps the `venz_boot` from step 6: internal storage first, itself second.
 
 ## Way back
 - Reset key + card: `preboot` runs it before `bootcmd`, whatever `bootcmd` holds.
@@ -34,5 +34,5 @@ Goal: Android goes, Arch boots from eMMC at power-on, headless. The vendor U-Boo
 
 The MAC, and so the DHCP address, can differ between the reset-key start (U-Boot's default MAC) and a `bootcmd` start (the box's own).
 
-## Not proven until tried
-`fatload mmc 1` reading a FAT partition on the eMMC, and U-Boot accepting an env written by `fw_setenv`. Step 4 tests the second before anything is erased.
+## What was unproven before the install
+`fatload mmc 1` reading a FAT partition on the eMMC, and U-Boot accepting an env written by `fw_setenv`. Step 4 tests the second before anything is erased. Both worked.

@@ -4,6 +4,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."; V=${1:-7.4-4}; SRC=d4303dc9e9c7a61bf96dd3183645f365aedc8f0c
 W=$PWD/.scratch/wifi; mkdir -p "$W/out"; cd "$W"
+[ -d ../alarm/gpg ] || { echo "run sd/fetch first" >&2; exit 1; }
+docker image inspect venz-alarm >/dev/null 2>&1 || gzip -dc "$PWD/../alarm/ArchLinuxARM-aarch64-latest.tar.gz" | docker import --platform linux/arm64 - venz-alarm
 [ -d src ] || git clone -q https://github.com/jwrdegoede/rtl8189ES_linux src
 H=linux-aarch64-headers-$V-aarch64.pkg.tar.xz
 for f in "$H" "$H.sig"; do [ -s "$f" ] || curl -sSfL -O "http://mirror.archlinuxarm.org/aarch64/core/$f"; done
